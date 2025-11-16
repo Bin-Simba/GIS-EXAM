@@ -1,0 +1,1261 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Uganda Road Safety Intelligence Platform</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        :root {
+            --primary: #2c3e50;
+            --secondary: #f5f5f5;
+            --accent: #e74c3c;
+            --light: #ecf0f1;
+            --dark: #2c3e50;
+            --success: #2ecc71;
+            --warning: #f39c12;
+            --danger: #e74c3c;
+        }
+
+        body {
+            background-color: #f5f7fa;
+            color: #333;
+            line-height: 1.6;
+        }
+
+        .container {
+            display: flex;
+            flex-direction: column;
+            min-height: 100vh;
+        }
+
+        header {
+            background: linear-gradient(135deg, var(--primary), var(--secondary));
+            color: white;
+            padding: 0.8rem 2rem;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+            transition: all 0.5s ease;
+            transform: translateY(0);
+            opacity: 1;
+        }
+
+        header.hidden {
+            transform: translateY(-100%);
+            opacity: 0;
+        }
+
+        .header-content {
+            max-width: 1400px;
+            margin: 0 auto;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .logo {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+        }
+
+        .logo i {
+            font-size: 1.8rem;
+            color: var(--light);
+        }
+
+        .logo h1 {
+            font-size: 1.5rem;
+            font-weight: 700;
+            margin-bottom: 2px;
+        }
+
+        .logo p {
+            font-size: 0.9rem;
+            opacity: 0.9;
+            margin-top: 2px;
+        }
+
+        .main-content {
+            display: flex;
+            flex: 1;
+            max-width: 1400px;
+            margin: 0 auto;
+            width: 100%;
+            padding: 20px;
+            position: relative;
+            transition: all 0.5s ease;
+        }
+
+        .main-content.fullscreen {
+            max-width: 100%;
+            padding: 0;
+            margin: 0;
+            height: 100vh;
+        }
+
+        .main-content.fullscreen .sidebar {
+            display: none;
+        }
+
+        .burger-menu {
+            position: fixed;
+            top: 20px;
+            left: 20px;
+            z-index: 1003;
+            background: white;
+            border: none;
+            border-radius: 6px;
+            width: 40px;
+            height: 40px;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.2);
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.3s ease;
+        }
+
+        .main-content.fullscreen .burger-menu {
+            z-index: 1004;
+        }
+
+        .burger-menu:hover {
+            background: var(--secondary);
+            color: var(--dark);
+        }
+
+        .burger-menu i {
+            font-size: 1.5rem;
+            color: var(--dark);
+            transition: color 0.3s ease;
+        }
+
+        .burger-menu:hover i {
+            color: white;
+        }
+
+        /* Three dots burger menu style */
+        .burger-dots {
+            display: flex;
+            flex-direction: column;
+            gap: 3px;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .burger-dot {
+            width: 3px;
+            height: 3px;
+            background-color: var(--dark);
+            border-radius: 50%;
+            transition: all 0.3s ease;
+        }
+
+        .burger-menu:hover .burger-dot {
+            background-color: var(--dark);
+        }
+
+        .burger-menu.active .burger-dot:nth-child(1) {
+            transform: rotate(45deg) translate(1.5px, 1.5px);
+            width: 10px;
+            height: 1.5px;
+            border-radius: 1px;
+        }
+
+        .burger-menu.active .burger-dot:nth-child(2) {
+            opacity: 0;
+        }
+
+        .burger-menu.active .burger-dot:nth-child(3) {
+            transform: rotate(-45deg) translate(1.5px, -1.5px);
+            width: 10px;
+            height: 1.5px;
+            border-radius: 1px;
+        }
+
+        .sidebar {
+            position: fixed;
+            top: 0;
+            left: -350px;
+            width: 320px;
+            height: 100vh;
+            background: white;
+            box-shadow: 4px 0 15px rgba(0, 0, 0, 0.15);
+            padding: 80px 25px 25px 25px;
+            display: flex;
+            flex-direction: column;
+            gap: 25px;
+            z-index: 999;
+            transition: left 0.3s ease;
+            overflow-y: auto;
+        }
+
+        .sidebar.open {
+            left: 0;
+        }
+
+        .sidebar-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            background: rgba(0, 0, 0, 0.5);
+            z-index: 998;
+            opacity: 0;
+            visibility: hidden;
+            transition: all 0.3s ease;
+        }
+
+        .sidebar-overlay.active {
+            opacity: 1;
+            visibility: visible;
+        }
+
+        .map-container {
+            flex: 1;
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.08);
+            overflow: hidden;
+            position: relative;
+            transition: all 0.5s ease;
+        }
+
+        .main-content.fullscreen .map-container {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            border-radius: 0;
+            box-shadow: none;
+            z-index: 500;
+        }
+
+        .panel {
+            background: white;
+            border-radius: 10px;
+            padding: 20px;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
+        }
+
+        .panel h2 {
+            font-size: 1.3rem;
+            color: var(--primary);
+            margin-bottom: 15px;
+            padding-bottom: 10px;
+            border-bottom: 1px solid #eee;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .panel h2 i {
+            color: var(--secondary);
+        }
+
+        .filter-options {
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+
+        .filter-group {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .filter-group label {
+            font-weight: 600;
+            color: var(--dark);
+            font-size: 0.9rem;
+        }
+
+        select, input {
+            padding: 10px 12px;
+            border: 1px solid #ddd;
+            border-radius: 6px;
+            font-size: 0.95rem;
+            background: white;
+            transition: all 0.3s ease;
+        }
+
+        select:focus, input:focus {
+            outline: none;
+            border-color: var(--secondary);
+            box-shadow: 0 0 0 2px rgba(52, 152, 219, 0.2);
+        }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+        }
+
+        .stat-card {
+            background: var(--light);
+            padding: 15px;
+            border-radius: 8px;
+            text-align: center;
+            transition: transform 0.3s ease;
+        }
+
+        .stat-card:hover {
+            transform: translateY(-5px);
+        }
+
+        .stat-card.highlight {
+            background: linear-gradient(135deg, var(--accent), #ff6b6b);
+            color: white;
+        }
+
+        .stat-value {
+            font-size: 1.8rem;
+            font-weight: 700;
+            margin: 5px 0;
+        }
+
+        .stat-label {
+            font-size: 0.85rem;
+            opacity: 0.9;
+        }
+
+        .hotspot-list {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            max-height: 300px;
+            overflow-y: auto;
+        }
+
+        .hotspot-item {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 12px;
+            background: #f8f9fa;
+            border-radius: 8px;
+            transition: all 0.3s ease;
+            cursor: pointer;
+        }
+
+        .hotspot-item:hover {
+            background: #e9ecef;
+            transform: translateX(5px);
+        }
+
+        .hotspot-item.active {
+            background: #e3f2fd;
+            border-left: 4px solid var(--secondary);
+        }
+
+        .hotspot-severity {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+        }
+
+        .severity-high {
+            background: var(--danger);
+        }
+
+        .severity-medium {
+            background: var(--warning);
+        }
+
+        .severity-low {
+            background: var(--success);
+        }
+
+        .hotspot-info h3 {
+            font-size: 1rem;
+            margin-bottom: 4px;
+        }
+
+        .hotspot-info p {
+            font-size: 0.85rem;
+            color: #666;
+        }
+
+        #map {
+            width: 100%;
+            height: 100%;
+            min-height: 500px;
+        }
+
+        .map-placeholder {
+            width: 100%;
+            height: 100%;
+            background: #e9ecef;
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            color: #6c757d;
+        }
+
+        .map-placeholder i {
+            font-size: 4rem;
+            margin-bottom: 20px;
+            opacity: 0.5;
+        }
+
+        .map-controls {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            z-index: 1000;
+        }
+
+        .map-btn {
+            width: 40px;
+            height: 40px;
+            border-radius: 8px;
+            background: white;
+            border: none;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.2);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            color: var(--dark);
+            z-index: 1001;
+            position: relative;
+        }
+
+        .map-btn:hover {
+            background: var(--secondary);
+            color: var(--dark);
+        }
+
+        .layer-panel {
+            position: absolute;
+            top: 20px;
+            right: 80px;
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.15);
+            min-width: 200px;
+            opacity: 0;
+            visibility: hidden;
+            transform: translateY(-10px);
+            transition: all 0.3s ease;
+            z-index: 1002;
+        }
+
+        .layer-panel.active {
+            opacity: 1;
+            visibility: visible;
+            transform: translateY(0);
+        }
+
+        .layer-panel h3 {
+            margin: 0 0 15px 0;
+            color: var(--primary);
+            font-size: 1.1rem;
+            border-bottom: 1px solid #eee;
+            padding-bottom: 8px;
+        }
+
+        .layer-panel h4 {
+            margin: 15px 0 10px 0;
+            color: var(--dark);
+            font-size: 0.9rem;
+        }
+
+        .layer-panel hr {
+            border: none;
+            border-top: 1px solid #eee;
+            margin: 15px 0;
+        }
+
+        .layer-options {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .overlay-layers {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .layer-option {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .layer-option input[type="radio"],
+        .layer-option input[type="checkbox"] {
+            margin: 0;
+        }
+
+        .layer-option label {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            cursor: pointer;
+            font-size: 0.9rem;
+            color: var(--dark);
+            transition: color 0.3s ease;
+        }
+
+        .layer-option label:hover {
+            color: var(--secondary);
+        }
+
+        .layer-option i {
+            font-size: 0.8rem;
+            width: 16px;
+            text-align: center;
+        }
+
+        .map-legend {
+            position: absolute;
+            bottom: 20px;
+            left: 80px;
+            background: white;
+            padding: 15px;
+            border-radius: 8px;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.15);
+            min-width: 200px;
+            opacity: 0;
+            visibility: hidden;
+            transform: translateY(10px);
+            transition: all 0.3s ease;
+            z-index: 1002;
+        }
+
+        .map-legend.active {
+            opacity: 1;
+            visibility: visible;
+            transform: translateY(0);
+        }
+
+        .map-legend.hidden {
+            opacity: 0;
+            visibility: hidden;
+            transform: translateY(10px);
+        }
+
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 8px;
+        }
+
+        .legend-item:last-child {
+            margin-bottom: 0;
+        }
+
+        .legend-color {
+            width: 15px;
+            height: 15px;
+            border-radius: 50%;
+        }
+
+        .map-legend h3 {
+            margin: 0 0 15px 0;
+            color: var(--primary);
+            font-size: 1.1rem;
+            border-bottom: 1px solid #eee;
+            padding-bottom: 8px;
+        }
+
+        .legend-controls {
+            position: absolute;
+            bottom: 20px;
+            left: 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            z-index: 1000;
+        }
+
+        footer {
+            background: var(--dark);
+            color: white;
+            text-align: center;
+            padding: 12px 20px;
+            margin-top: 20px;
+        }
+
+        .footer-content {
+            max-width: 1400px;
+            margin: 0 auto;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .footer-note {
+            font-size: 0.8rem;
+            opacity: 0.8;
+        }
+
+        .footer-links {
+            display: flex;
+            gap: 15px;
+        }
+
+        .footer-links a {
+            color: white;
+            text-decoration: none;
+            transition: opacity 0.3s ease;
+        }
+
+        .footer-links a:hover {
+            opacity: 0.7;
+        }
+
+        @media (max-width: 1024px) {
+            .layer-panel {
+                right: 20px;
+                min-width: 180px;
+            }
+            
+            .stats-grid {
+                grid-template-columns: repeat(4, 1fr);
+            }
+        }
+
+        @media (max-width: 768px) {
+            header {
+                padding: 0.6rem 1rem;
+            }
+            
+            .header-content {
+                flex-direction: column;
+                text-align: center;
+                gap: 10px;
+            }
+            
+            .logo h1 {
+                font-size: 1.3rem;
+            }
+            
+            .logo p {
+                font-size: 0.8rem;
+            }
+            
+            .logo i {
+                font-size: 1.5rem;
+            }
+            
+            footer {
+                padding: 10px 15px;
+            }
+            
+            .sidebar {
+                width: 280px;
+                left: -300px;
+            }
+            
+            .burger-menu {
+                width: 35px;
+                height: 35px;
+            }
+            
+            .burger-dot {
+                width: 2.5px;
+                height: 2.5px;
+            }
+            
+            .layer-panel {
+                right: 15px;
+                min-width: 160px;
+                padding: 15px;
+            }
+            
+            .map-legend {
+                left: 70px;
+                min-width: 180px;
+                padding: 12px;
+            }
+            
+            .stats-grid {
+                grid-template-columns: repeat(2, 1fr);
+            }
+            
+            .footer-content {
+                flex-direction: column;
+                gap: 15px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <div class="header-content">
+                <div class="logo">
+                    <i class="fas fa-map-marked-alt"></i>
+                    <div>
+                        <h1>Uganda Road Safety Intelligence Platform</h1>
+                        <p>Visualizing and Analyzing Accident-Prone Areas to Save Lives</p>
+                    </div>
+                </div>
+            </div>
+        </header>
+
+        <button class="burger-menu" id="burger-menu">
+            <div class="burger-dots">
+                <div class="burger-dot"></div>
+                <div class="burger-dot"></div>
+                <div class="burger-dot"></div>
+            </div>
+        </button>
+
+        <div class="sidebar-overlay" id="sidebar-overlay"></div>
+
+        <div class="main-content">
+            <div class="sidebar" id="sidebar">
+                <div class="panel">
+                    <h2><i class="fas fa-sliders-h"></i> Filter Data</h2>
+                    <div class="filter-options">
+                        <div class="filter-group">
+                            <label for="year">Year</label>
+                            <select id="year">
+                                <option>2020 - 2024</option>
+                                <option>2023</option>
+                                <option>2022</option>
+                                <option>2021</option>
+                                <option>2020</option>
+                            </select>
+                        </div>
+                        <div class="filter-group">
+                            <label for="severity">Severity</label>
+                            <select id="severity">
+                                <option>All Severities</option>
+                                <option>Fatal</option>
+                                <option>Serious Injury</option>
+                                <option>Minor Injury</option>
+                            </select>
+                        </div>
+                        <div class="filter-group">
+                            <label for="vehicle-type">Vehicle Type</label>
+                            <select id="vehicle-type">
+                                <option>All Vehicles</option>
+                                <option>Cars</option>
+                                <option>Motorcycles (Boda-Boda)</option>
+                                <option>Buses & Trucks</option>
+                                <option>Pedestrians</option>
+                            </select>
+                        </div>
+                        <div class="filter-group">
+                            <label for="region">Region</label>
+                            <select id="region">
+                                <option>All Uganda</option>
+                                <option>Central Region</option>
+                                <option>Eastern Region</option>
+                                <option>Northern Region</option>
+                                <option>Western Region</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="panel">
+                    <h2><i class="fas fa-chart-bar"></i> Key Statistics</h2>
+                    <div class="stats-grid">
+                        <div class="stat-card">
+                            <div class="stat-value">1,247</div>
+                            <div class="stat-label">Total Accidents</div>
+                        </div>
+                        <div class="stat-card highlight">
+                            <div class="stat-value">284</div>
+                            <div class="stat-label">Fatal Accidents</div>
+                        </div>
+                        <div class="stat-card">
+                            <div class="stat-value">63%</div>
+                            <div class="stat-label">Involving Motorcycles</div>
+                        </div>
+                        <div class="stat-card">
+                            <div class="stat-value">18%</div>
+                            <div class="stat-label">Night Time Accidents</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="panel">
+                    <h2><i class="fas fa-exclamation-triangle"></i> Top Hotspots</h2>
+                    <div class="hotspot-list">
+                        <div class="hotspot-item active">
+                            <div class="hotspot-severity severity-high"></div>
+                            <div class="hotspot-info">
+                                <h3>Kampala-Jinja Highway</h3>
+                                <p>142 incidents • 42 fatal</p>
+                            </div>
+                        </div>
+                        <div class="hotspot-item">
+                            <div class="hotspot-severity severity-high"></div>
+                            <div class="hotspot-info">
+                                <h3>Northern Bypass, Kampala</h3>
+                                <p>128 incidents • 38 fatal</p>
+                            </div>
+                        </div>
+                        <div class="hotspot-item">
+                            <div class="hotspot-severity severity-medium"></div>
+                            <div class="hotspot-info">
+                                <h3>Mbarara-Masaka Road</h3>
+                                <p>98 incidents • 24 fatal</p>
+                            </div>
+                        </div>
+                        <div class="hotspot-item">
+                            <div class="hotspot-severity severity-medium"></div>
+                            <div class="hotspot-info">
+                                <h3>Gulu-Kampala Highway</h3>
+                                <p>87 incidents • 19 fatal</p>
+                            </div>
+                        </div>
+                        <div class="hotspot-item">
+                            <div class="hotspot-severity severity-low"></div>
+                            <div class="hotspot-info">
+                                <h3>Fort Portal-Bundibugyo Road</h3>
+                                <p>65 incidents • 12 fatal</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="map-container">
+                <div id="map"></div>
+                <div class="map-placeholder">
+                    <i class="fas fa-map"></i>
+                    <h2>Interactive Uganda Road Accident Map</h2>
+                    <p>All accident locations are positioned on actual roads for accuracy</p>
+                </div>
+
+                <div class="map-controls">
+                    <button class="map-btn" title="Zoom In">
+                        <i class="fas fa-search-plus"></i>
+                    </button>
+                    <button class="map-btn" title="Zoom Out">
+                        <i class="fas fa-search-minus"></i>
+                    </button>
+                    <button class="map-btn" title="Center Map">
+                        <i class="fas fa-crosshairs"></i>
+                    </button>
+                    <button class="map-btn" id="layer-toggle" title="Toggle Layers">
+                        <i class="fas fa-layer-group"></i>
+                    </button>
+                </div>
+
+                <div class="legend-controls">
+                    <button class="map-btn" id="legend-toggle" title="Toggle Legend">
+                        <i class="fas fa-info-circle"></i>
+                    </button>
+                </div>
+
+                <div class="layer-panel" id="layer-panel">
+                    <h3>Map Layers</h3>
+                    <div class="layer-options">
+                        <div class="layer-option">
+                            <input type="radio" id="street-map" name="base-layer" value="street" checked>
+                            <label for="street-map">
+                                <i class="fas fa-road"></i>
+                                Street Map
+                            </label>
+                        </div>
+                        <div class="layer-option">
+                            <input type="radio" id="satellite-map" name="base-layer" value="satellite">
+                            <label for="satellite-map">
+                                <i class="fas fa-satellite"></i>
+                                Satellite View
+                            </label>
+                        </div>
+                        <div class="layer-option">
+                            <input type="radio" id="hybrid-map" name="base-layer" value="hybrid">
+                            <label for="hybrid-map">
+                                <i class="fas fa-map-marked-alt"></i>
+                                Hybrid View
+                            </label>
+                        </div>
+                        <div class="layer-option">
+                            <input type="radio" id="terrain-map" name="base-layer" value="terrain">
+                            <label for="terrain-map">
+                                <i class="fas fa-mountain"></i>
+                                Terrain View
+                            </label>
+                        </div>
+                    </div>
+                    <hr>
+                    <div class="overlay-layers">
+                        <h4>Overlay Layers</h4>
+                        <div class="layer-option">
+                            <input type="checkbox" id="traffic-layer" value="traffic">
+                            <label for="traffic-layer">
+                                <i class="fas fa-car"></i>
+                                Traffic Layer
+                            </label>
+                        </div>
+                        <div class="layer-option">
+                            <input type="checkbox" id="heatmap-layer" value="heatmap" checked>
+                            <label for="heatmap-layer">
+                                <i class="fas fa-fire"></i>
+                                Accident Heatmap
+                            </label>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="map-legend" id="map-legend">
+                    <h3>Accident Severity</h3>
+                    <div class="legend-item">
+                        <div class="legend-color severity-high"></div>
+                        <span>High (Fatal)</span>
+                    </div>
+                    <div class="legend-item">
+                        <div class="legend-color severity-medium"></div>
+                        <span>Medium (Serious Injury)</span>
+                    </div>
+                    <div class="legend-item">
+                        <div class="legend-color severity-low"></div>
+                        <span>Low (Minor Injury)</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <footer>
+            <div class="footer-content">
+                <div class="footer-note">
+                    <p>Data Source: Uganda Police Force & Ministry of Works and Transport | Last Updated: June 2023</p>
+                </div>
+                <div class="footer-links">
+                    <a href="#"><i class="fas fa-info-circle"></i> About</a>
+                    <a href="#"><i class="fas fa-download"></i> Download Data</a>
+                    <a href="#"><i class="fas fa-envelope"></i> Contact</a>
+                </div>
+            </div>
+        </footer>
+    </div>
+
+    <script>
+        // Simple interactivity for demonstration
+        document.addEventListener('DOMContentLoaded', function() {
+            // Hotspot selection
+            const hotspotItems = document.querySelectorAll('.hotspot-item');
+            hotspotItems.forEach(item => {
+                item.addEventListener('click', function() {
+                    hotspotItems.forEach(i => i.classList.remove('active'));
+                    this.classList.add('active');
+                });
+            });
+
+            // Filter changes
+            const filterSelects = document.querySelectorAll('select');
+            filterSelects.forEach(select => {
+                select.addEventListener('change', function() {
+                    // In a real application, this would update the map data
+                    console.log(`Filter changed: ${this.id} = ${this.value}`);
+                });
+            });
+
+            // Burger menu functionality
+            const burgerMenu = document.getElementById('burger-menu');
+            const sidebar = document.getElementById('sidebar');
+            const sidebarOverlay = document.getElementById('sidebar-overlay');
+            
+            function toggleSidebar() {
+                sidebar.classList.toggle('open');
+                sidebarOverlay.classList.toggle('active');
+                
+                // Animate burger dots to X
+                burgerMenu.classList.toggle('active');
+            }
+            
+            burgerMenu.addEventListener('click', toggleSidebar);
+            sidebarOverlay.addEventListener('click', toggleSidebar);
+            
+            // Layer panel functionality
+            const layerToggle = document.getElementById('layer-toggle');
+            const layerPanel = document.getElementById('layer-panel');
+            
+            layerToggle.addEventListener('click', function() {
+                layerPanel.classList.toggle('active');
+            });
+            
+            // Legend panel functionality
+            const legendToggle = document.getElementById('legend-toggle');
+            const mapLegend = document.getElementById('map-legend');
+            
+            legendToggle.addEventListener('click', function() {
+                mapLegend.classList.toggle('active');
+            });
+            
+            // Close panels when clicking outside
+            document.addEventListener('click', function(event) {
+                if (!layerPanel.contains(event.target) && !layerToggle.contains(event.target)) {
+                    layerPanel.classList.remove('active');
+                }
+                if (!mapLegend.contains(event.target) && !legendToggle.contains(event.target)) {
+                    mapLegend.classList.remove('active');
+                }
+            });
+            
+            // Layer selection functionality
+            const baseLayerInputs = document.querySelectorAll('input[name="base-layer"]');
+            baseLayerInputs.forEach(input => {
+                input.addEventListener('change', function() {
+                    console.log(`Base layer changed to: ${this.value}`);
+                    
+                    // Remove current base layer
+                    map.eachLayer(function(layer) {
+                        if (layer !== streetLayer && layer !== satelliteLayer && 
+                            layer !== hybridLayer && layer !== terrainLayer) {
+                            return; // Keep markers and other layers
+                        }
+                        map.removeLayer(layer);
+                    });
+                    
+                    // Add new base layer
+                    switch(this.value) {
+                        case 'street':
+                            streetLayer.addTo(map);
+                            currentBaseLayer = 'street';
+                            break;
+                        case 'satellite':
+                            satelliteLayer.addTo(map);
+                            currentBaseLayer = 'satellite';
+                            break;
+                        case 'hybrid':
+                            hybridLayer.addTo(map);
+                            currentBaseLayer = 'hybrid';
+                            break;
+                        case 'terrain':
+                            terrainLayer.addTo(map);
+                            currentBaseLayer = 'terrain';
+                            break;
+                    }
+                });
+            });
+            
+            const overlayInputs = document.querySelectorAll('input[type="checkbox"]');
+            overlayInputs.forEach(input => {
+                input.addEventListener('change', function() {
+                    console.log(`Overlay layer ${this.value}: ${this.checked ? 'enabled' : 'disabled'}`);
+                    // In a real application, this would toggle overlay layers
+                });
+            });
+
+            // Header hide/show functionality
+            const header = document.querySelector('header');
+            let isZooming = false;
+            let zoomTimeout;
+            
+            function hideHeader() {
+                header.classList.add('hidden');
+                document.querySelector('.main-content').classList.add('fullscreen');
+                // Hide legend during zoom
+                const legend = document.getElementById('map-legend');
+                legend.classList.add('hidden');
+            }
+            
+            function showHeader() {
+                header.classList.remove('hidden');
+                document.querySelector('.main-content').classList.remove('fullscreen');
+                // Show legend again after zoom
+                const legend = document.getElementById('map-legend');
+                legend.classList.remove('hidden');
+            }
+            
+            function handleZoomStart() {
+                if (!isZooming) {
+                    isZooming = true;
+                    hideHeader();
+                }
+                
+                // Clear existing timeout
+                clearTimeout(zoomTimeout);
+                
+                // Set timeout to show header again after zoom ends
+                zoomTimeout = setTimeout(() => {
+                    isZooming = false;
+                    showHeader();
+                }, 2000); // Show header 2 seconds after last zoom action
+            }
+
+            // Map control buttons with zoom detection
+            const zoomInBtn = document.querySelector('.map-btn[title="Zoom In"]');
+            const zoomOutBtn = document.querySelector('.map-btn[title="Zoom Out"]');
+            const centerBtn = document.querySelector('.map-btn[title="Center Map"]');
+            
+            if (zoomInBtn) {
+                zoomInBtn.addEventListener('click', function() {
+                    console.log('Zoom In clicked');
+                    map.zoomIn();
+                });
+            }
+            
+            if (zoomOutBtn) {
+                zoomOutBtn.addEventListener('click', function() {
+                    console.log('Zoom Out clicked');
+                    map.zoomOut();
+                });
+            }
+            
+            if (centerBtn) {
+                centerBtn.addEventListener('click', function() {
+                    console.log('Center Map clicked');
+                    map.setView([1.3733, 32.2903], 7);
+                });
+            }
+            
+            // Initialize Leaflet Map
+            const map = L.map('map', {
+                center: [1.3733, 32.2903], // Uganda coordinates
+                zoom: 7,
+                zoomControl: false // We'll use custom controls
+            });
+
+            // Define map layers
+            const streetLayer = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                attribution: '© OpenStreetMap contributors',
+                maxZoom: 19
+            });
+
+            const satelliteLayer = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+                attribution: '© Esri, Maxar, Earthstar Geographics',
+                maxZoom: 19
+            });
+
+            const hybridLayer = L.layerGroup([
+                satelliteLayer,
+                L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}', {
+                    attribution: '© Esri',
+                    maxZoom: 19
+                })
+            ]);
+
+            const terrainLayer = L.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png', {
+                attribution: '© OpenTopoMap contributors',
+                maxZoom: 17
+            });
+
+            // Add default layer
+            streetLayer.addTo(map);
+            let currentBaseLayer = 'street';
+
+            // Map zoom event detection
+            map.on('zoomstart', function() {
+                console.log('Leaflet zoom detected');
+                handleZoomStart();
+            });
+
+            // Map move event detection (for pan)
+            map.on('movestart', function() {
+                console.log('Map move detected');
+                handleZoomStart();
+            });
+
+            // Sample accident data for Uganda
+            const accidentData = [
+                {lat: 0.3476, lng: 32.5825, severity: 'high', location: 'Kampala-Jinja Highway', incidents: 142},
+                {lat: 0.3476, lng: 32.6825, severity: 'high', location: 'Northern Bypass, Kampala', incidents: 128},
+                {lat: -0.6236, lng: 30.6591, severity: 'medium', location: 'Mbarara-Masaka Road', incidents: 98},
+                {lat: 2.7816, lng: 32.2991, severity: 'medium', location: 'Gulu-Kampala Highway', incidents: 87},
+                {lat: 0.6519, lng: 30.2734, severity: 'low', location: 'Fort Portal-Bundibugyo Road', incidents: 65},
+                {lat: 0.3136, lng: 32.5811, severity: 'high', location: 'Kampala City Center', incidents: 95},
+                {lat: 1.4733, lng: 32.9029, severity: 'medium', location: 'Lira-Gulu Road', incidents: 73},
+                {lat: -0.2933, lng: 31.1564, severity: 'medium', location: 'Masaka-Mbarara Highway', incidents: 82}
+            ];
+
+            // Add accident markers
+            const markers = [];
+            accidentData.forEach(accident => {
+                const color = accident.severity === 'high' ? '#e74c3c' : 
+                             accident.severity === 'medium' ? '#f39c12' : '#2ecc71';
+                
+                const marker = L.circleMarker([accident.lat, accident.lng], {
+                    radius: 8,
+                    fillColor: color,
+                    color: '#fff',
+                    weight: 2,
+                    opacity: 1,
+                    fillOpacity: 0.8
+                }).addTo(map);
+                
+                marker.bindPopup(`
+                    <div style="font-family: 'Segoe UI', sans-serif;">
+                        <h3 style="margin: 0 0 8px 0; color: #2c3e50;">${accident.location}</h3>
+                        <p style="margin: 0; color: #666;"><strong>${accident.incidents}</strong> incidents recorded</p>
+                        <p style="margin: 4px 0 0 0; color: ${color}; font-weight: bold;">
+                            ${accident.severity.charAt(0).toUpperCase() + accident.severity.slice(1)} Severity
+                        </p>
+                    </div>
+                `);
+                
+                markers.push(marker);
+            });
+
+            // Mouse wheel zoom detection (keeping for compatibility)
+            const mapContainer = document.querySelector('.map-container');
+            mapContainer.addEventListener('wheel', function(e) {
+                // Leaflet handles this automatically, but we can still detect it
+                console.log('Mouse wheel zoom detected');
+            });
+            
+            // Touch zoom detection (pinch gesture)
+            let initialDistance = 0;
+            
+            mapContainer.addEventListener('touchstart', function(e) {
+                if (e.touches.length === 2) {
+                    const touch1 = e.touches[0];
+                    const touch2 = e.touches[1];
+                    initialDistance = Math.sqrt(
+                        Math.pow(touch2.clientX - touch1.clientX, 2) +
+                        Math.pow(touch2.clientY - touch1.clientY, 2)
+                    );
+                }
+            });
+            
+            mapContainer.addEventListener('touchmove', function(e) {
+                if (e.touches.length === 2) {
+                    e.preventDefault();
+                    const touch1 = e.touches[0];
+                    const touch2 = e.touches[1];
+                    const currentDistance = Math.sqrt(
+                        Math.pow(touch2.clientX - touch1.clientX, 2) +
+                        Math.pow(touch2.clientY - touch1.clientY, 2)
+                    );
+                    
+                    if (Math.abs(currentDistance - initialDistance) > 10) {
+                        console.log('Pinch zoom detected');
+                        handleZoomStart();
+                        initialDistance = currentDistance;
+                    }
+                }
+            });
+
+            // Other map control buttons
+            const otherMapButtons = document.querySelectorAll('.map-btn:not([title="Zoom In"]):not([title="Zoom Out"]):not(#layer-toggle)');
+            otherMapButtons.forEach(button => {
+                button.addEventListener('click', function() {
+                    console.log('Map control clicked:', this.title);
+                });
+            });
+        });
+    </script>
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+</body>
+</html>
